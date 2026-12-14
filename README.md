@@ -9,6 +9,16 @@ external libraries and can be opened as a regular Java project in jGrasp.
 2. Compile and run the file.
 3. Choose Veda (blue) or Yousif (red).
 
-Click one of your squares, then click an empty square next to it to move. Click
-an adjacent opponent to attack. Each unit has two health; defeat all five
-opponents to win. The computer controls the other side.
+Each side has a 25-health leader and five 10-health players. Move a unit one
+square at a time by selecting it and clicking an empty neighboring square.
+Click an adjacent opponent to attack. Defeat the opposing leader or all five
+team players to win. The computer controls the other side.
+
+On Yousif's turn, use **Yousif: Ram** and select a square up to two tiles away
+in a straight line. Yousif moves forward and deals 5 damage if he rams an
+opponent.
+
+On Veda's turn, use **Charge Makani** twice; each charge uses a turn. Makani
+appears beside Veda with 10 health and stays for three Veda turns. Use
+**Challenge Yousif** once while Makani is on the board: Yousif is forced to move
+two squares closer to Makani, or takes 5 damage if blocked.
