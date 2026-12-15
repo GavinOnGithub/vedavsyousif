@@ -14,28 +14,24 @@ Aaron, Gavin, Hakon, and Colin have 10 HP. Click any character to see their
 current health and specific attack in the sidebar. Select one of your units, then click
 an empty neighboring square to move or an adjacent opponent to attack.
 
-Corbet and Milo can shoot an unobstructed enemy up to 3 tiles away for 2 damage.
-Aaron and Colin can jump over an occupied tile to an empty tile 2 spaces away,
-then attack one enemy next to the landing tile for 3 damage. Gavin and Hakon
-can move diagonally and deal 3 damage with their attacks.
+Corbet and Milo can shoot an enemy up to 3 tiles away in a straight or diagonal
+line for 2 damage. Enemy units block the shot; teammates do not. Aaron and Colin
+can jump to any empty tile 2 spaces away, then attack one enemy next to the
+landing tile for 3 damage. Gavin and Hakon can move up to 2 tiles in a clear
+straight or diagonal line and deal 3 damage with diagonal attacks. These units
+cannot move through occupied squares.
 
 Select Veda and use **Call a teammate** to move an ally to an empty tile next to
-him. Veda can also charge twice to summon Makani for three Veda turns. Select
-Yousif and use **Heal a teammate** to restore up to 3 HP, at the cost of 2 HP to
-Yousif; his ram ability remains available too. Yousif's ram moves up to two
-tiles in a straight line and deals 5 damage on contact. Select Makani to use his
-one-time challenge: Yousif moves two tiles toward him or takes 5 damage if
-blocked. Defeat the opposing leader or all six team players to win. The computer
-controls the other side and uses the new attacks.
+him. Veda can summon Makani once every five Veda turns; Makani stays for three
+Veda turns. Each summon can challenge Yousif once: Yousif moves two tiles
+toward Makani or takes 5 damage if blocked. Makani can also strike any enemy
+anywhere on the board for 1 damage.
+
+Select Yousif and use **Give teammate 3 HP shield** to give an ally a shield
+that absorbs up to 3 damage. This ability is available once every three turns.
+Yousif's ram moves up to two tiles in a straight line and deals 5 damage on
+contact. Defeat the opposing leader or all six team players to win. The computer
+controls the other side and uses the special attacks.
 
 If you start an ability but cannot find a valid target, use **Cancel action** to
 return to normal movement and character selection.
-
-On Yousif's turn, use **Yousif: Ram** and select a square up to two tiles away
-in a straight line. Yousif moves forward and deals 5 damage if he rams an
-opponent.
-
-On Veda's turn, use **Charge Makani** twice; each charge uses a turn. Makani
-appears beside Veda with 10 health and stays for three Veda turns. Use
-**Challenge Yousif** once while Makani is on the board: Yousif is forced to move
-two squares closer to Makani, or takes 5 damage if blocked.
