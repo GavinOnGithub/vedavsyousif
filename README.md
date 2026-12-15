@@ -11,7 +11,7 @@ external libraries and can be opened as a regular Java project in jGrasp.
 
 Each side has a 25-health leader behind six players: Corbet and Milo have 7 HP;
 Aaron, Gavin, Hakon, and Colin have 10 HP. Click any character to see their
-current health and attack in the sidebar. Select one of your units, then click
+current health and specific attack in the sidebar. Select one of your units, then click
 an empty neighboring square to move or an adjacent opponent to attack.
 
 Corbet and Milo can shoot an unobstructed enemy up to 3 tiles away for 2 damage.
@@ -27,6 +27,9 @@ tiles in a straight line and deals 5 damage on contact. Select Makani to use his
 one-time challenge: Yousif moves two tiles toward him or takes 5 damage if
 blocked. Defeat the opposing leader or all six team players to win. The computer
 controls the other side and uses the new attacks.
+
+If you start an ability but cannot find a valid target, use **Cancel action** to
+return to normal movement and character selection.
 
 On Yousif's turn, use **Yousif: Ram** and select a square up to two tiles away
 in a straight line. Yousif moves forward and deals 5 damage if he rams an

@@ -38,6 +38,7 @@ public class VedaVsYousif extends JFrame {
     private JButton ramButton;
     private JButton challengeButton;
     private JButton unitAbilityButton;
+    private JButton cancelActionButton;
     private Side humanSide;
     private Side currentSide;
     private Unit selectedUnit;
@@ -183,11 +184,8 @@ public class VedaVsYousif extends JFrame {
         JLabel instructions = new JLabel(
             "<html><b>How to play</b><br>Select a unit, then click a neighboring "
             + "empty square to move or an enemy to attack. Click enemy units when "
-            + "nothing is selected to inspect their attacks.<br><br>Corbet and Milo (7 HP) "
-            + "shoot 3 tiles for 2 damage. Aaron and Colin jump and can strike one "
-            + "nearby enemy for 3. Gavin and Hakon move diagonally and hit for 3. "
-            + "Veda can call a teammate next to him. Yousif can heal a teammate for "
-            + "3 HP at a cost of 2 HP to himself.</html>");
+            + "nothing is selected to inspect their health and attack. Select a "
+            + "character to see its specific attack and available ability.</html>");
         instructions.setFont(new Font("SansSerif", Font.PLAIN, 13));
         instructions.setVerticalAlignment(SwingConstants.TOP);
         details.add(instructions, BorderLayout.CENTER);
@@ -207,15 +205,22 @@ public class VedaVsYousif extends JFrame {
         unitAbilityButton = new JButton();
         unitAbilityButton.setVisible(false);
         unitAbilityButton.addActionListener(event -> beginUnitAbility());
+        cancelActionButton = new JButton("Cancel action");
+        cancelActionButton.setVisible(false);
+        cancelActionButton.addActionListener(event -> cancelPendingAction());
         abilities.add(chargeButton);
         abilities.add(ramButton);
         abilities.add(challengeButton);
         abilities.add(unitAbilityButton);
+        abilities.add(cancelActionButton);
 
         JButton chooseAgain = new JButton("Choose side again");
         chooseAgain.addActionListener(event -> {
             gameOver = true;
             ramMode = false;
+            pendingAction = null;
+            selectedUnit = null;
+            inspectedUnit = null;
             if (computerTimer != null) {
                 computerTimer.stop();
                 computerTimer = null;
@@ -387,6 +392,16 @@ public class VedaVsYousif extends JFrame {
             updateStatus("Choose an enemy one diagonal tile away to deal 3 damage.");
         }
         updateAbilityButtons();
+        board.repaint();
+    }
+
+    private void cancelPendingAction() {
+        if (pendingAction == null && !ramMode) {
+            return;
+        }
+        pendingAction = null;
+        ramMode = false;
+        updateStatus("Action canceled. Select a move or another character.");
         board.repaint();
     }
 
@@ -1110,20 +1125,24 @@ public class VedaVsYousif extends JFrame {
             && selectedUnit != makani;
 
         chargeButton.setText("Charge Makani (" + Math.min(vedaChargeTurns, 2) + "/2)");
-        chargeButton.setVisible(playerCanAct && selectedVeda && humanSide == Side.VEDA
+        chargeButton.setVisible(playerCanAct && pendingAction == null && !ramMode
+            && selectedVeda && humanSide == Side.VEDA
             && !makaniSummoned);
         chargeButton.setEnabled(true);
-        ramButton.setVisible(playerCanAct && selectedYousif && humanSide == Side.YOUSIF
+        ramButton.setVisible(playerCanAct && pendingAction == null && selectedYousif
+            && humanSide == Side.YOUSIF
             && !ramMode);
         ramButton.setEnabled(true);
         challengeButton.setText(makani == null
             ? "Makani: Challenge Yousif"
             : "Challenge Yousif (" + makaniTurnsRemaining + " turns left)");
-        challengeButton.setVisible(playerCanAct && selectedMakani && humanSide == Side.VEDA
+        challengeButton.setVisible(playerCanAct && pendingAction == null && !ramMode
+            && selectedMakani && humanSide == Side.VEDA
             && !makaniChallengeUsed);
         challengeButton.setEnabled(true);
 
-        unitAbilityButton.setVisible(playerCanAct && selectedUnit != null
+        unitAbilityButton.setVisible(playerCanAct && pendingAction == null && !ramMode
+            && selectedUnit != null
             && selectedUnit.side == humanSide
             && (selectedPlayer || selectedVeda || selectedYousif));
         if (selectedPlayer) {
@@ -1140,6 +1159,7 @@ public class VedaVsYousif extends JFrame {
         } else if (selectedYousif) {
             unitAbilityButton.setText("Heal a teammate (+3/-2 HP)");
         }
+        cancelActionButton.setVisible(playerCanAct && (pendingAction != null || ramMode));
     }
 
     private class BoardPanel extends JPanel {
@@ -1196,7 +1216,7 @@ public class VedaVsYousif extends JFrame {
                         g.drawRect(unitX, unitY, size, size);
 
                         g.setFont(new Font("SansSerif", Font.BOLD, 11));
-                        g.setColor(Color.WHITE);
+                        g.setColor(Color.BLACK);
                         String name = unit.name;
                         int textWidth = g.getFontMetrics().stringWidth(name);
                         g.drawString(name, x + (cell - textWidth) / 2, y + cell - 8);
