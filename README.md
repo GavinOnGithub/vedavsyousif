@@ -7,7 +7,12 @@ external libraries and can be opened as a regular Java project in jGrasp.
 
 1. Open `VedaVsYousif.java`.
 2. Compile and run the file.
-3. Choose Veda (blue) or Yousif (red).
+3. Choose **Play against the computer** or **Play with another person (no AI)**.
+4. Choose Veda (blue) or Yousif (red).
+
+In two-player mode, pass the keyboard/mouse to the other player after each
+turn. The player who selected a side takes the first turn; both players control
+their own team, and the computer does not take any turns.
 
 Each side has a 25-health leader behind six players: Corbet and Milo have 7 HP;
 Aaron, Gavin, Hakon, and Colin have 10 HP. Click any character to see their
@@ -32,8 +37,8 @@ anywhere on the board for 1 damage.
 Select Yousif and use **Give teammate 3 HP shield** to give an ally a shield
 that absorbs up to 3 damage. This ability is available once every three turns.
 Yousif's ram moves up to two tiles in a straight line and deals 5 damage on
-contact. Defeat the opposing leader or all six team players to win. The computer
-controls the other side and uses the special attacks.
+contact. Defeat the opposing leader or all six team players to win. In
+computer mode, the AI controls the opposing side and uses the special attacks.
 
 If you start an ability but cannot find a valid target, use **Cancel action** to
 return to normal movement and character selection. Possible movement tiles are

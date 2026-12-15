@@ -12,10 +12,12 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JRadioButton;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -40,6 +42,9 @@ public class VedaVsYousif extends JFrame {
     private JButton makaniStrikeButton;
     private JButton unitAbilityButton;
     private JButton cancelActionButton;
+    private JRadioButton computerModeButton;
+    private JRadioButton twoPlayerModeButton;
+    private boolean twoPlayerMode;
     private Side humanSide;
     private Side currentSide;
     private Unit selectedUnit;
@@ -128,18 +133,34 @@ public class VedaVsYousif extends JFrame {
         heading.add(subtitle, BorderLayout.SOUTH);
         welcome.add(heading, BorderLayout.NORTH);
 
-        JPanel choices = new JPanel();
+        JPanel choices = new JPanel(new BorderLayout(8, 18));
         choices.setOpaque(false);
+        JPanel sideChoices = new JPanel();
+        sideChoices.setOpaque(false);
         JButton vedaButton = sideButton(Side.VEDA);
         JButton yousifButton = sideButton(Side.YOUSIF);
-        choices.add(vedaButton);
-        choices.add(yousifButton);
+        sideChoices.add(vedaButton);
+        sideChoices.add(yousifButton);
+        choices.add(sideChoices, BorderLayout.NORTH);
+
+        JPanel gameModes = new JPanel();
+        gameModes.setOpaque(false);
+        computerModeButton = new JRadioButton("Play against the computer");
+        computerModeButton.setOpaque(false);
+        computerModeButton.setSelected(true);
+        twoPlayerModeButton = new JRadioButton("Play with another person (no AI)");
+        twoPlayerModeButton.setOpaque(false);
+        ButtonGroup modeGroup = new ButtonGroup();
+        modeGroup.add(computerModeButton);
+        modeGroup.add(twoPlayerModeButton);
+        gameModes.add(computerModeButton);
+        gameModes.add(twoPlayerModeButton);
+        choices.add(gameModes, BorderLayout.CENTER);
         welcome.add(choices, BorderLayout.CENTER);
 
         JLabel instructions = new JLabel(
-            "<html><center>Each team has a leader and six players. "
-            + "Defeat the opposing leader or team to win.<br>"
-            + "Veda can summon Makani; Yousif can ram and protect teammates.</center></html>",
+            "<html><center>Choose a side and game mode above. In two-player mode, "
+            + "pass control after each turn.<br>Each team has a leader and six players.</center></html>",
             SwingConstants.CENTER);
         instructions.setFont(new Font("SansSerif", Font.PLAIN, 14));
         welcome.add(instructions, BorderLayout.SOUTH);
@@ -249,7 +270,8 @@ public class VedaVsYousif extends JFrame {
             computerTimer = null;
         }
         humanSide = chosenSide;
-        currentSide = Side.VEDA;
+        twoPlayerMode = twoPlayerModeButton.isSelected();
+        currentSide = twoPlayerMode ? chosenSide : Side.VEDA;
         selectedUnit = null;
         inspectedUnit = null;
         ramMode = false;
@@ -278,18 +300,22 @@ public class VedaVsYousif extends JFrame {
         units.add(new Unit("Yousif", Side.YOUSIF, BOARD_SIZE - 1, 3, 25, true));
 
         cards.show(screens, "game");
-        updateStatus("Select one of your players.");
+        updateStatus(currentSide.displayName + "'s turn. Select a player.");
         board.repaint();
-        if (currentSide != humanSide) {
+        if (!twoPlayerMode && currentSide != humanSide) {
             scheduleComputerTurn();
         }
+    }
+
+    private boolean isHumanTurn() {
+        return twoPlayerMode || currentSide == humanSide;
     }
 
     private void handleBoardClick(int row, int col) {
         if (gameOver) {
             return;
         }
-        if (currentSide != humanSide) {
+        if (!isHumanTurn()) {
             inspectedUnit = unitAt(row, col);
             updateStatus(inspectedUnit == null
                 ? "The computer is taking its turn."
@@ -309,7 +335,7 @@ public class VedaVsYousif extends JFrame {
         Unit clicked = unitAt(row, col);
         if (selectedUnit == null) {
             inspectedUnit = clicked;
-            if (clicked != null && clicked.side == humanSide) {
+            if (clicked != null && clicked.side == currentSide) {
                 selectedUnit = clicked;
                 updateStatus("Selected " + clicked.name + ". Choose a neighboring square.");
             } else if (clicked != null) {
@@ -325,7 +351,7 @@ public class VedaVsYousif extends JFrame {
             selectedUnit = null;
             inspectedUnit = clicked;
             updateStatus("Selection cleared.");
-        } else if (clicked != null && clicked.side == humanSide) {
+        } else if (clicked != null && clicked.side == currentSide) {
             selectedUnit = clicked;
             inspectedUnit = clicked;
             updateStatus("Selected " + clicked.name + ". Choose a neighboring square.");
@@ -398,8 +424,8 @@ public class VedaVsYousif extends JFrame {
     }
 
     private void beginUnitAbility() {
-        if (gameOver || currentSide != humanSide || selectedUnit == null
-            || selectedUnit.side != humanSide) {
+        if (gameOver || !isHumanTurn() || selectedUnit == null
+            || selectedUnit.side != currentSide) {
             return;
         }
         String name = selectedUnit.name;
@@ -427,7 +453,7 @@ public class VedaVsYousif extends JFrame {
     }
 
     private void beginMakaniStrike() {
-        if (gameOver || currentSide != humanSide || selectedUnit != makani
+        if (gameOver || !isHumanTurn() || selectedUnit != makani
             || makani == null) {
             return;
         }
@@ -461,7 +487,7 @@ public class VedaVsYousif extends JFrame {
             inspectedUnit = target;
         }
         if ("arrow".equals(pendingAction)) {
-            if (target != null && target.side != humanSide
+            if (target != null && target.side != currentSide
                 && isClearArrowShot(selectedUnit, target)) {
                 performDamage(selectedUnit, target, 2, "shot an arrow at");
             } else {
@@ -483,7 +509,7 @@ public class VedaVsYousif extends JFrame {
         } else if ("jump-target".equals(pendingAction)) {
             int rowChange = Math.abs(row - jumpTargetRow);
             int colChange = Math.abs(col - jumpTargetCol);
-            if (target != null && target.side != humanSide
+            if (target != null && target.side != currentSide
                 && rowChange <= 1 && colChange <= 1 && rowChange + colChange > 0) {
                 selectedUnit.row = jumpTargetRow;
                 selectedUnit.col = jumpTargetCol;
@@ -502,7 +528,7 @@ public class VedaVsYousif extends JFrame {
                 updateStatus("Choose a legal tile within 2 clear tiles, or stay put.");
             }
         } else if ("diagonal-target".equals(pendingAction)) {
-            if (target != null && target.side != humanSide
+            if (target != null && target.side != currentSide
                 && Math.abs(row - jumpTargetRow) == 1
                 && Math.abs(col - jumpTargetCol) == 1) {
                 selectedUnit.row = jumpTargetRow;
@@ -512,7 +538,7 @@ public class VedaVsYousif extends JFrame {
                 updateStatus("Choose an enemy diagonally next to your chosen tile.");
             }
         } else if ("makani-strike".equals(pendingAction)) {
-            if (selectedUnit == makani && target != null && target.side != humanSide) {
+            if (selectedUnit == makani && target != null && target.side != currentSide) {
                 performDamage(selectedUnit, target, 1, "struck");
             } else {
                 updateStatus("Choose any enemy on the board.");
@@ -586,7 +612,7 @@ public class VedaVsYousif extends JFrame {
     }
 
     private void summonMakani() {
-        if (gameOver || currentSide != humanSide || humanSide != Side.VEDA
+        if (gameOver || !isHumanTurn() || currentSide != Side.VEDA
             || vedaTurnNumber < vedaSummonReadyTurn || makani != null) {
             return;
         }
@@ -620,7 +646,7 @@ public class VedaVsYousif extends JFrame {
     }
 
     private void beginRam() {
-        if (gameOver || currentSide != humanSide || humanSide != Side.YOUSIF) {
+        if (gameOver || !isHumanTurn() || currentSide != Side.YOUSIF) {
             return;
         }
         ramMode = true;
@@ -677,7 +703,7 @@ public class VedaVsYousif extends JFrame {
     }
 
     private void challengeYousif() {
-        if (gameOver || currentSide != humanSide || humanSide != Side.VEDA
+        if (gameOver || !isHumanTurn() || currentSide != Side.VEDA
             || makani == null || makaniChallengeUsed) {
             return;
         }
@@ -758,7 +784,7 @@ public class VedaVsYousif extends JFrame {
         }
         updateStatus(message);
         board.repaint();
-        if (currentSide != humanSide) {
+        if (!twoPlayerMode && currentSide != humanSide) {
             scheduleComputerTurn();
         }
     }
@@ -1201,7 +1227,9 @@ public class VedaVsYousif extends JFrame {
             turnLabel.setText(" ");
             return;
         }
-        String actingSide = currentSide == humanSide ? "Your turn" : "Computer turn";
+        String actingSide = twoPlayerMode
+            ? currentSide.displayName + "'s turn"
+            : currentSide == humanSide ? "Your turn" : "Computer turn";
         turnLabel.setText("Turn " + turnNumber + " - " + actingSide);
         turnLabel.setForeground(currentSide.color);
         updateAbilityButtons();
@@ -1211,7 +1239,7 @@ public class VedaVsYousif extends JFrame {
         if (summonButton == null) {
             return;
         }
-        boolean playerCanAct = !gameOver && currentSide == humanSide;
+        boolean playerCanAct = !gameOver && isHumanTurn();
         boolean selectedVeda = selectedUnit != null
             && selectedUnit.side == Side.VEDA && selectedUnit.leader;
         boolean selectedYousif = selectedUnit != null
@@ -1224,26 +1252,26 @@ public class VedaVsYousif extends JFrame {
         summonButton.setText(summonCooldown == 0 ? "Summon Makani"
             : "Summon Makani (ready in " + summonCooldown + " turns)");
         summonButton.setVisible(playerCanAct && pendingAction == null && !ramMode
-            && selectedVeda && humanSide == Side.VEDA
+            && selectedVeda && currentSide == Side.VEDA
             && makani == null);
         summonButton.setEnabled(summonCooldown == 0);
         ramButton.setVisible(playerCanAct && pendingAction == null && selectedYousif
-            && humanSide == Side.YOUSIF
+            && currentSide == Side.YOUSIF
             && !ramMode);
         ramButton.setEnabled(true);
         challengeButton.setText(makani == null
             ? "Makani: Challenge Yousif"
             : "Challenge Yousif (" + makaniTurnsRemaining + " turns left)");
         challengeButton.setVisible(playerCanAct && pendingAction == null && !ramMode
-            && selectedMakani && humanSide == Side.VEDA
+            && selectedMakani && currentSide == Side.VEDA
             && !makaniChallengeUsed);
         challengeButton.setEnabled(true);
         makaniStrikeButton.setVisible(playerCanAct && pendingAction == null && !ramMode
-            && selectedMakani && humanSide == Side.VEDA);
+            && selectedMakani && currentSide == Side.VEDA);
 
         unitAbilityButton.setVisible(playerCanAct && pendingAction == null && !ramMode
             && selectedUnit != null
-            && selectedUnit.side == humanSide
+            && selectedUnit.side == currentSide
             && (selectedPlayer || selectedVeda || selectedYousif));
         if (selectedPlayer) {
             String name = selectedUnit.name;
