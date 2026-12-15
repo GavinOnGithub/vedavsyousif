@@ -23,7 +23,7 @@ import javax.swing.Timer;
 public class VedaVsYousif extends JFrame {
     private static final int BOARD_SIZE = 8;
     private static final String[] PLAYER_NAMES = {
-        "Corbet", "Aaron", "Gavin", "Hakon", "Colin"
+        "Corbet", "Aaron", "Gavin", "Hakon", "Colin", "Milo"
     };
 
     private final CardLayout cards = new CardLayout();
@@ -124,7 +124,7 @@ public class VedaVsYousif extends JFrame {
         welcome.add(choices, BorderLayout.CENTER);
 
         JLabel instructions = new JLabel(
-            "<html><center>Each team has a leader and five players. "
+            "<html><center>Each team has a leader and six players. "
             + "Defeat the opposing leader or team to win.<br>"
             + "Veda can charge to summon Makani; Yousif can ram.</center></html>",
             SwingConstants.CENTER);
@@ -167,7 +167,7 @@ public class VedaVsYousif extends JFrame {
         sidePanel.add(messages, BorderLayout.NORTH);
 
         JLabel roster = new JLabel(
-            "<html><b>Team members: 10 HP</b><br>Corbet<br>Aaron<br>Gavin<br>Hakon<br>Colin"
+            "<html><b>Team members: 10 HP</b><br>Corbet<br>Aaron<br>Gavin<br>Hakon<br>Colin<br>Milo"
             + "<br><b>Leaders: 25 HP</b><br>Veda (blue)<br>Yousif (red)"
             + "<br><br><b>How to play</b><br>Select a square, then click a neighboring "
             + "empty square to move or an enemy to attack. Defeat the opposing leader "
@@ -182,10 +182,13 @@ public class VedaVsYousif extends JFrame {
         JPanel abilities = new JPanel(new java.awt.GridLayout(0, 1, 4, 4));
         abilities.setOpaque(false);
         chargeButton = new JButton("Charge Makani (0/2)");
+        chargeButton.setVisible(false);
         chargeButton.addActionListener(event -> chargeForMakani());
         ramButton = new JButton("Yousif: Ram");
+        ramButton.setVisible(false);
         ramButton.addActionListener(event -> beginRam());
         challengeButton = new JButton("Makani: Challenge Yousif");
+        challengeButton.setVisible(false);
         challengeButton.addActionListener(event -> challengeYousif());
         abilities.add(chargeButton);
         abilities.add(ramButton);
@@ -230,14 +233,14 @@ public class VedaVsYousif extends JFrame {
         gameOver = false;
         units.clear();
 
-        int[] columns = {1, 2, 3, 4, 5};
+        int[] columns = {1, 2, 3, 4, 5, 6};
         for (int i = 0; i < PLAYER_NAMES.length; i++) {
-            units.add(new Unit(PLAYER_NAMES[i], Side.VEDA, 0, columns[i], 10, false));
+            units.add(new Unit(PLAYER_NAMES[i], Side.VEDA, 1, columns[i], 10, false));
             units.add(new Unit(PLAYER_NAMES[i], Side.YOUSIF,
-                BOARD_SIZE - 1, columns[i], 10, false));
+                BOARD_SIZE - 2, columns[i], 10, false));
         }
-        units.add(new Unit("Veda", Side.VEDA, 0, 0, 25, true));
-        units.add(new Unit("Yousif", Side.YOUSIF, BOARD_SIZE - 1, 0, 25, true));
+        units.add(new Unit("Veda", Side.VEDA, 0, 3, 25, true));
+        units.add(new Unit("Yousif", Side.YOUSIF, BOARD_SIZE - 1, 3, 25, true));
 
         cards.show(screens, "game");
         updateStatus("Select one of your players.");
@@ -733,16 +736,26 @@ public class VedaVsYousif extends JFrame {
         if (chargeButton == null) {
             return;
         }
+        boolean playerCanAct = !gameOver && currentSide == humanSide;
+        boolean selectedVeda = selectedUnit != null
+            && selectedUnit.side == Side.VEDA && selectedUnit.leader;
+        boolean selectedYousif = selectedUnit != null
+            && selectedUnit.side == Side.YOUSIF && selectedUnit.leader;
+        boolean selectedMakani = selectedUnit == makani && makani != null;
+
         chargeButton.setText("Charge Makani (" + Math.min(vedaChargeTurns, 2) + "/2)");
-        chargeButton.setEnabled(!gameOver && currentSide == Side.VEDA
-            && humanSide == Side.VEDA && !makaniSummoned);
-        ramButton.setEnabled(!gameOver && currentSide == Side.YOUSIF
-            && humanSide == Side.YOUSIF && !ramMode);
+        chargeButton.setVisible(playerCanAct && selectedVeda && humanSide == Side.VEDA
+            && !makaniSummoned);
+        chargeButton.setEnabled(true);
+        ramButton.setVisible(playerCanAct && selectedYousif && humanSide == Side.YOUSIF
+            && !ramMode);
+        ramButton.setEnabled(true);
         challengeButton.setText(makani == null
             ? "Makani: Challenge Yousif"
             : "Challenge Yousif (" + makaniTurnsRemaining + " turns left)");
-        challengeButton.setEnabled(!gameOver && currentSide == Side.VEDA
-            && humanSide == Side.VEDA && makani != null && !makaniChallengeUsed);
+        challengeButton.setVisible(playerCanAct && selectedMakani && humanSide == Side.VEDA
+            && !makaniChallengeUsed);
+        challengeButton.setEnabled(true);
     }
 
     private class BoardPanel extends JPanel {

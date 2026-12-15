@@ -9,10 +9,12 @@ external libraries and can be opened as a regular Java project in jGrasp.
 2. Compile and run the file.
 3. Choose Veda (blue) or Yousif (red).
 
-Each side has a 25-health leader and five 10-health players. Move a unit one
-square at a time by selecting it and clicking an empty neighboring square.
-Click an adjacent opponent to attack. Defeat the opposing leader or all five
-team players to win. The computer controls the other side.
+Each side has a 25-health leader behind six 10-health players: Corbet, Aaron,
+Gavin, Hakon, Colin, and Milo. Move a unit one square at a time by selecting it
+and clicking an empty neighboring square. Click an adjacent opponent to attack.
+Select Veda or Yousif to show that leader's special-move button; select Makani
+to show his challenge button. Defeat the opposing leader or all six team
+players to win. The computer controls the other side.
 
 On Yousif's turn, use **Yousif: Ram** and select a square up to two tiles away
 in a straight line. Yousif moves forward and deals 5 damage if he rams an
