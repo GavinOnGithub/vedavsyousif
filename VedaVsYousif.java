@@ -32,12 +32,16 @@ public class VedaVsYousif extends JFrame {
     private final BoardPanel board = new BoardPanel();
     private final JLabel statusLabel = new JLabel("Choose your side.", SwingConstants.CENTER);
     private final JLabel turnLabel = new JLabel(" ");
+    private final JLabel selectedInfoLabel = new JLabel(
+        "<html><b>Select a character</b><br>Click any square to see its health and attack.</html>");
     private JButton chargeButton;
     private JButton ramButton;
     private JButton challengeButton;
+    private JButton unitAbilityButton;
     private Side humanSide;
     private Side currentSide;
     private Unit selectedUnit;
+    private Unit inspectedUnit;
     private Timer computerTimer;
     private int turnNumber;
     private int vedaTurnNumber;
@@ -48,6 +52,9 @@ public class VedaVsYousif extends JFrame {
     private boolean makaniSummoned;
     private boolean makaniChallengeUsed;
     private boolean ramMode;
+    private String pendingAction;
+    private int jumpTargetRow;
+    private int jumpTargetCol;
     private boolean gameOver;
 
     private enum Side {
@@ -71,6 +78,7 @@ public class VedaVsYousif extends JFrame {
         private final String name;
         private final Side side;
         private final boolean leader;
+        private final int maxHealth;
         private int row;
         private int col;
         private int health;
@@ -81,6 +89,7 @@ public class VedaVsYousif extends JFrame {
             this.row = row;
             this.col = col;
             this.health = health;
+            this.maxHealth = health;
             this.leader = leader;
         }
     }
@@ -166,18 +175,23 @@ public class VedaVsYousif extends JFrame {
         messages.add(statusLabel, BorderLayout.CENTER);
         sidePanel.add(messages, BorderLayout.NORTH);
 
-        JLabel roster = new JLabel(
-            "<html><b>Team members: 10 HP</b><br>Corbet<br>Aaron<br>Gavin<br>Hakon<br>Colin<br>Milo"
-            + "<br><b>Leaders: 25 HP</b><br>Veda (blue)<br>Yousif (red)"
-            + "<br><br><b>How to play</b><br>Select a square, then click a neighboring "
-            + "empty square to move or an enemy to attack. Defeat the opposing leader "
-            + "or all opponents to win.<br><br>Yousif can ram up to 2 squares and deal "
-            + "5 damage. Veda spends 2 turns charging to summon Makani for 3 turns. "
-            + "Makani can challenge Yousif: he moves 2 squares toward Makani or takes "
-            + "5 damage if blocked.</html>");
-        roster.setFont(new Font("SansSerif", Font.PLAIN, 14));
-        roster.setVerticalAlignment(SwingConstants.TOP);
-        sidePanel.add(roster, BorderLayout.CENTER);
+        JPanel details = new JPanel(new BorderLayout(8, 14));
+        details.setOpaque(false);
+        selectedInfoLabel.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        selectedInfoLabel.setVerticalAlignment(SwingConstants.TOP);
+        details.add(selectedInfoLabel, BorderLayout.NORTH);
+        JLabel instructions = new JLabel(
+            "<html><b>How to play</b><br>Select a unit, then click a neighboring "
+            + "empty square to move or an enemy to attack. Click enemy units when "
+            + "nothing is selected to inspect their attacks.<br><br>Corbet and Milo (7 HP) "
+            + "shoot 3 tiles for 2 damage. Aaron and Colin jump and can strike one "
+            + "nearby enemy for 3. Gavin and Hakon move diagonally and hit for 3. "
+            + "Veda can call a teammate next to him. Yousif can heal a teammate for "
+            + "3 HP at a cost of 2 HP to himself.</html>");
+        instructions.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        instructions.setVerticalAlignment(SwingConstants.TOP);
+        details.add(instructions, BorderLayout.CENTER);
+        sidePanel.add(details, BorderLayout.CENTER);
 
         JPanel abilities = new JPanel(new java.awt.GridLayout(0, 1, 4, 4));
         abilities.setOpaque(false);
@@ -190,9 +204,13 @@ public class VedaVsYousif extends JFrame {
         challengeButton = new JButton("Makani: Challenge Yousif");
         challengeButton.setVisible(false);
         challengeButton.addActionListener(event -> challengeYousif());
+        unitAbilityButton = new JButton();
+        unitAbilityButton.setVisible(false);
+        unitAbilityButton.addActionListener(event -> beginUnitAbility());
         abilities.add(chargeButton);
         abilities.add(ramButton);
         abilities.add(challengeButton);
+        abilities.add(unitAbilityButton);
 
         JButton chooseAgain = new JButton("Choose side again");
         chooseAgain.addActionListener(event -> {
@@ -221,7 +239,9 @@ public class VedaVsYousif extends JFrame {
         humanSide = chosenSide;
         currentSide = Side.VEDA;
         selectedUnit = null;
+        inspectedUnit = null;
         ramMode = false;
+        pendingAction = null;
         turnNumber = 1;
         vedaTurnNumber = 1;
         vedaChargeTurns = 0;
@@ -235,9 +255,11 @@ public class VedaVsYousif extends JFrame {
 
         int[] columns = {1, 2, 3, 4, 5, 6};
         for (int i = 0; i < PLAYER_NAMES.length; i++) {
-            units.add(new Unit(PLAYER_NAMES[i], Side.VEDA, 1, columns[i], 10, false));
+            int health = "Corbet".equals(PLAYER_NAMES[i])
+                || "Milo".equals(PLAYER_NAMES[i]) ? 7 : 10;
+            units.add(new Unit(PLAYER_NAMES[i], Side.VEDA, 1, columns[i], health, false));
             units.add(new Unit(PLAYER_NAMES[i], Side.YOUSIF,
-                BOARD_SIZE - 2, columns[i], 10, false));
+                BOARD_SIZE - 2, columns[i], health, false));
         }
         units.add(new Unit("Veda", Side.VEDA, 0, 3, 25, true));
         units.add(new Unit("Yousif", Side.YOUSIF, BOARD_SIZE - 1, 3, 25, true));
@@ -251,21 +273,36 @@ public class VedaVsYousif extends JFrame {
     }
 
     private void handleBoardClick(int row, int col) {
-        if (gameOver || currentSide != humanSide) {
+        if (gameOver) {
+            return;
+        }
+        if (currentSide != humanSide) {
+            inspectedUnit = unitAt(row, col);
+            updateStatus(inspectedUnit == null
+                ? "The computer is taking its turn."
+                : "Inspecting " + inspectedUnit.name + ".");
+            board.repaint();
             return;
         }
         if (ramMode) {
             handleRamClick(row, col);
             return;
         }
+        if (pendingAction != null) {
+            handleUnitAbilityClick(row, col);
+            return;
+        }
 
         Unit clicked = unitAt(row, col);
         if (selectedUnit == null) {
+            inspectedUnit = clicked;
             if (clicked != null && clicked.side == humanSide) {
                 selectedUnit = clicked;
                 updateStatus("Selected " + clicked.name + ". Choose a neighboring square.");
+            } else if (clicked != null) {
+                updateStatus("Inspecting " + clicked.name + ".");
             } else {
-                updateStatus("Select one of your players first.");
+                updateStatus("Select a character to see its attacks.");
             }
             board.repaint();
             return;
@@ -273,28 +310,196 @@ public class VedaVsYousif extends JFrame {
 
         if (clicked == selectedUnit) {
             selectedUnit = null;
+            inspectedUnit = clicked;
             updateStatus("Selection cleared.");
         } else if (clicked != null && clicked.side == humanSide) {
             selectedUnit = clicked;
+            inspectedUnit = clicked;
             updateStatus("Selected " + clicked.name + ". Choose a neighboring square.");
-        } else if (distance(selectedUnit, row, col) == 1) {
-            if (clicked == null) {
-                selectedUnit.row = row;
-                selectedUnit.col = col;
-                finishAction(selectedUnit.name + " moved.");
-            } else {
-                clicked.health--;
-                String result = selectedUnit.name + " attacked " + clicked.name + ".";
-                if (clicked.health <= 0) {
-                    removeUnit(clicked);
-                    result += " " + clicked.name + " is out.";
-                }
-                finishAction(result);
+        } else if (clicked != null && isAttackAdjacent(selectedUnit, clicked)) {
+            inspectedUnit = clicked;
+            int damage = basicAttackDamage(selectedUnit);
+            clicked.health -= damage;
+            String result = selectedUnit.name + " attacked " + clicked.name
+                + " for " + damage + " damage.";
+            if (clicked.health <= 0) {
+                removeUnit(clicked);
+                result += " " + clicked.name + " is out.";
             }
+            finishAction(result);
+        } else if (clicked == null && canMoveTo(selectedUnit, row, col)) {
+            selectedUnit.row = row;
+            selectedUnit.col = col;
+            inspectedUnit = selectedUnit;
+            finishAction(selectedUnit.name + " moved.");
         } else {
-            updateStatus("Choose an empty neighboring square or an adjacent opponent.");
+            if (clicked != null) {
+                inspectedUnit = clicked;
+            }
+            updateStatus(clicked == null
+                ? "Choose an empty neighboring square."
+                : "That opponent is out of range. Inspecting " + clicked.name + ".");
         }
         board.repaint();
+    }
+
+    private boolean canMoveTo(Unit unit, int row, int col) {
+        int rowChange = Math.abs(row - unit.row);
+        int colChange = Math.abs(col - unit.col);
+        boolean diagonalMove = ("Gavin".equals(unit.name) || "Hakon".equals(unit.name))
+            && rowChange == 1 && colChange == 1;
+        return insideBoard(row, col) && unitAt(row, col) == null
+            && (rowChange + colChange == 1 || diagonalMove);
+    }
+
+    private boolean isAttackAdjacent(Unit attacker, Unit target) {
+        int rowChange = Math.abs(attacker.row - target.row);
+        int colChange = Math.abs(attacker.col - target.col);
+        boolean diagonalAttack = ("Gavin".equals(attacker.name)
+            || "Hakon".equals(attacker.name)) && rowChange == 1 && colChange == 1;
+        return rowChange + colChange == 1 || diagonalAttack;
+    }
+
+    private int basicAttackDamage(Unit unit) {
+        return "Gavin".equals(unit.name) || "Hakon".equals(unit.name) ? 3 : 1;
+    }
+
+    private void beginUnitAbility() {
+        if (gameOver || currentSide != humanSide || selectedUnit == null
+            || selectedUnit.side != humanSide) {
+            return;
+        }
+        String name = selectedUnit.name;
+        if ("Veda".equals(name)) {
+            pendingAction = "call";
+            updateStatus("Choose a teammate to move next to Veda.");
+        } else if ("Yousif".equals(name)) {
+            pendingAction = "heal";
+            updateStatus("Choose a teammate to heal for 3 HP. Yousif will lose 2 HP.");
+        } else if ("Corbet".equals(name) || "Milo".equals(name)) {
+            pendingAction = "arrow";
+            updateStatus("Choose an enemy in a clear straight line, up to 3 tiles away.");
+        } else if ("Aaron".equals(name) || "Colin".equals(name)) {
+            pendingAction = "jump-land";
+            updateStatus("Choose an empty tile 2 squares away, jumping over an occupied tile.");
+        } else if ("Gavin".equals(name) || "Hakon".equals(name)) {
+            pendingAction = "diagonal";
+            updateStatus("Choose an enemy one diagonal tile away to deal 3 damage.");
+        }
+        updateAbilityButtons();
+        board.repaint();
+    }
+
+    private void handleUnitAbilityClick(int row, int col) {
+        Unit target = unitAt(row, col);
+        if (target != null) {
+            inspectedUnit = target;
+        }
+        if ("arrow".equals(pendingAction)) {
+            if (target != null && target.side != humanSide
+                && isClearArrowShot(selectedUnit, target)) {
+                performDamage(selectedUnit, target, 2, "shot an arrow at");
+            } else {
+                updateStatus("Choose an enemy within 3 clear tiles in a straight line.");
+            }
+        } else if ("jump-land".equals(pendingAction)) {
+            int rowChange = row - selectedUnit.row;
+            int colChange = col - selectedUnit.col;
+            boolean straightJump = Math.abs(rowChange) + Math.abs(colChange) == 2
+                && (rowChange == 0 || colChange == 0);
+            int middleRow = selectedUnit.row + Integer.signum(rowChange);
+            int middleCol = selectedUnit.col + Integer.signum(colChange);
+            if (insideBoard(row, col) && target == null && straightJump
+                && unitAt(middleRow, middleCol) != null) {
+                jumpTargetRow = row;
+                jumpTargetCol = col;
+                pendingAction = "jump-target";
+                updateStatus("Choose one enemy next to the landing tile to attack for 3 damage.");
+            } else {
+                updateStatus("Choose an empty tile 2 squares away with a player in between.");
+            }
+        } else if ("jump-target".equals(pendingAction)) {
+            int rowChange = Math.abs(row - jumpTargetRow);
+            int colChange = Math.abs(col - jumpTargetCol);
+            if (target != null && target.side != humanSide
+                && rowChange <= 1 && colChange <= 1 && rowChange + colChange > 0) {
+                selectedUnit.row = jumpTargetRow;
+                selectedUnit.col = jumpTargetCol;
+                performDamage(selectedUnit, target, 3, "jumped and attacked");
+            } else {
+                updateStatus("Choose one enemy next to the landing tile.");
+            }
+        } else if ("diagonal".equals(pendingAction)) {
+            if (target != null && target.side != humanSide
+                && Math.abs(row - selectedUnit.row) == 1
+                && Math.abs(col - selectedUnit.col) == 1) {
+                performDamage(selectedUnit, target, 3, "struck diagonally at");
+            } else {
+                updateStatus("Choose an enemy one diagonal tile away.");
+            }
+        } else if ("call".equals(pendingAction)) {
+            if (target != null && target.side == Side.VEDA && !target.leader) {
+                int[] destination = findAdjacentEmpty(unitByName(Side.VEDA, "Veda"));
+                if (destination == null) {
+                    updateStatus("There is no open space next to Veda.");
+                    return;
+                }
+                target.row = destination[0];
+                target.col = destination[1];
+                inspectedUnit = target;
+                finishAction("Veda called " + target.name + " to his side.");
+            } else {
+                updateStatus("Choose one of Veda's teammates.");
+            }
+        } else if ("heal".equals(pendingAction)) {
+            Unit yousif = unitByName(Side.YOUSIF, "Yousif");
+            if (target != null && target.side == Side.YOUSIF && target != yousif
+                && target.health < target.maxHealth && yousif != null) {
+                int restored = Math.min(3, target.maxHealth - target.health);
+                target.health += restored;
+                yousif.health -= 2;
+                inspectedUnit = target;
+                String message = "Yousif healed " + target.name + " for "
+                    + restored + " HP and lost 2 HP.";
+                if (yousif.health <= 0) {
+                    removeUnit(yousif);
+                    message += " Yousif is out.";
+                }
+                finishAction(message);
+            } else {
+                updateStatus("Choose an injured teammate other than Yousif.");
+            }
+        }
+        board.repaint();
+    }
+
+    private boolean isClearArrowShot(Unit attacker, Unit target) {
+        int rowChange = target.row - attacker.row;
+        int colChange = target.col - attacker.col;
+        int distance = Math.abs(rowChange) + Math.abs(colChange);
+        if (distance < 1 || distance > 3 || (rowChange != 0 && colChange != 0)) {
+            return false;
+        }
+        int stepRow = Integer.signum(rowChange);
+        int stepCol = Integer.signum(colChange);
+        for (int step = 1; step < distance; step++) {
+            if (unitAt(attacker.row + stepRow * step, attacker.col + stepCol * step) != null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void performDamage(Unit attacker, Unit target, int damage, String action) {
+        inspectedUnit = target;
+        target.health -= damage;
+        String message = attacker.name + " " + action + " " + target.name
+            + " for " + damage + " damage.";
+        if (target.health <= 0) {
+            removeUnit(target);
+            message += " " + target.name + " is out.";
+        }
+        finishAction(message);
     }
 
     private void chargeForMakani() {
@@ -458,6 +663,7 @@ public class VedaVsYousif extends JFrame {
     }
 
     private void finishAction(String message) {
+        pendingAction = null;
         selectedUnit = null;
         ramMode = false;
         Side winner = remainingWinner();
@@ -528,8 +734,38 @@ public class VedaVsYousif extends JFrame {
             finishComputerAction(performChallenge());
             return;
         }
+        if (computerSide == Side.VEDA && tryComputerCall()) {
+            return;
+        }
+        if (computerSide == Side.YOUSIF && tryComputerHeal()) {
+            return;
+        }
         if (computerSide == Side.YOUSIF && tryComputerRam()) {
             return;
+        }
+
+        if (tryComputerJump(computerSide)) {
+            return;
+        }
+
+        for (Unit computerUnit : units) {
+            if (!computerUnit.side.equals(computerSide)
+                || !("Corbet".equals(computerUnit.name) || "Milo".equals(computerUnit.name))) {
+                continue;
+            }
+            for (Unit humanUnit : units) {
+                if (humanUnit.side == humanSide && isClearArrowShot(computerUnit, humanUnit)) {
+                    humanUnit.health -= 2;
+                    String message = computerUnit.name + " shot your " + humanUnit.name
+                        + " with an arrow for 2 damage.";
+                    if (humanUnit.health <= 0) {
+                        removeUnit(humanUnit);
+                        message += " Your " + humanUnit.name + " is out.";
+                    }
+                    finishComputerAction(message);
+                    return;
+                }
+            }
         }
 
         Unit attacker = null;
@@ -539,8 +775,7 @@ public class VedaVsYousif extends JFrame {
                 continue;
             }
             for (Unit humanUnit : units) {
-                if (humanUnit.side == humanSide
-                    && distance(computerUnit, humanUnit.row, humanUnit.col) == 1) {
+                if (humanUnit.side == humanSide && isAttackAdjacent(computerUnit, humanUnit)) {
                     attacker = computerUnit;
                     target = humanUnit;
                     break;
@@ -552,8 +787,10 @@ public class VedaVsYousif extends JFrame {
         }
 
         if (attacker != null) {
-            target.health--;
-            String message = attacker.name + " attacked your " + target.name + ".";
+            int damage = basicAttackDamage(attacker);
+            target.health -= damage;
+            String message = attacker.name + " attacked your " + target.name
+                + " for " + damage + " damage.";
             if (target.health <= 0) {
                 removeUnit(target);
                 message += " Your " + target.name + " is out.";
@@ -570,7 +807,12 @@ public class VedaVsYousif extends JFrame {
             if (computerUnit.side != computerSide) {
                 continue;
             }
-            for (int[] step : new int[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+            int[][] steps = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+            if ("Gavin".equals(computerUnit.name) || "Hakon".equals(computerUnit.name)) {
+                steps = new int[][]{{-1, -1}, {-1, 1}, {1, -1}, {1, 1},
+                    {-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+            }
+            for (int[] step : steps) {
                 int nextRow = computerUnit.row + step[0];
                 int nextCol = computerUnit.col + step[1];
                 if (!insideBoard(nextRow, nextCol) || unitAt(nextRow, nextCol) != null) {
@@ -593,6 +835,83 @@ public class VedaVsYousif extends JFrame {
         mover.row = moveRow;
         mover.col = moveCol;
         finishComputerAction(mover.name + " moved.");
+    }
+
+    private boolean tryComputerCall() {
+        Unit veda = unitByName(Side.VEDA, "Veda");
+        int[] destination = findAdjacentEmpty(veda);
+        if (destination == null) {
+            return false;
+        }
+        for (Unit teammate : units) {
+            if (teammate.side == Side.VEDA && !teammate.leader && teammate != makani) {
+                teammate.row = destination[0];
+                teammate.col = destination[1];
+                finishComputerAction("Veda called " + teammate.name + " to his side.");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean tryComputerHeal() {
+        Unit yousif = unitByName(Side.YOUSIF, "Yousif");
+        if (yousif == null || yousif.health <= 2) {
+            return false;
+        }
+        for (Unit teammate : units) {
+            if (teammate.side == Side.YOUSIF && teammate != yousif
+                && teammate.health < teammate.maxHealth) {
+                int restored = Math.min(3, teammate.maxHealth - teammate.health);
+                teammate.health += restored;
+                yousif.health -= 2;
+                finishComputerAction("Yousif healed " + teammate.name + " for "
+                    + restored + " HP and lost 2 HP.");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean tryComputerJump(Side computerSide) {
+        for (Unit jumper : units) {
+            if (jumper.side != computerSide
+                || !("Aaron".equals(jumper.name) || "Colin".equals(jumper.name))) {
+                continue;
+            }
+            int[][] directions = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+            for (int[] direction : directions) {
+                int middleRow = jumper.row + direction[0];
+                int middleCol = jumper.col + direction[1];
+                int landingRow = jumper.row + direction[0] * 2;
+                int landingCol = jumper.col + direction[1] * 2;
+                if (!insideBoard(landingRow, landingCol)
+                    || unitAt(middleRow, middleCol) == null
+                    || unitAt(landingRow, landingCol) != null) {
+                    continue;
+                }
+                for (Unit target : units) {
+                    if (target.side == computerSide
+                        || Math.abs(target.row - landingRow) > 1
+                        || Math.abs(target.col - landingCol) > 1
+                        || target.row == landingRow && target.col == landingCol) {
+                        continue;
+                    }
+                    jumper.row = landingRow;
+                    jumper.col = landingCol;
+                    target.health -= 3;
+                    String message = jumper.name + " jumped and attacked your "
+                        + target.name + " for 3 damage.";
+                    if (target.health <= 0) {
+                        removeUnit(target);
+                        message += " Your " + target.name + " is out.";
+                    }
+                    finishComputerAction(message);
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private boolean tryComputerRam() {
@@ -645,6 +964,15 @@ public class VedaVsYousif extends JFrame {
             makani = null;
             makaniTurnsRemaining = 0;
         }
+        if (unit == selectedUnit) {
+            selectedUnit = null;
+        }
+        if (unit == inspectedUnit) {
+            inspectedUnit = null;
+        }
+        if (unit == makani) {
+            pendingAction = null;
+        }
     }
 
     private void finishComputerAction(String message) {
@@ -684,9 +1012,9 @@ public class VedaVsYousif extends JFrame {
                 vedaLeaderAlive = true;
             } else if (unit.leader) {
                 yousifLeaderAlive = true;
-            } else if (unit.side == Side.VEDA) {
+            } else if (unit.side == Side.VEDA && unit != makani) {
                 vedaTeamAlive = true;
-            } else {
+            } else if (unit.side == Side.YOUSIF) {
                 yousifTeamAlive = true;
             }
         }
@@ -718,7 +1046,43 @@ public class VedaVsYousif extends JFrame {
 
     private void updateStatus(String message) {
         statusLabel.setText("<html><div style='text-align:center'>" + message + "</div></html>");
+        updateSelectedInfo();
         updateTurnLabel();
+    }
+
+    private void updateSelectedInfo() {
+        if (inspectedUnit == null || !units.contains(inspectedUnit)) {
+            selectedInfoLabel.setText(
+                "<html><b>Select a character</b><br>Click any square to see its health and attack.</html>");
+            return;
+        }
+        String attack = attackDescription(inspectedUnit);
+        selectedInfoLabel.setText("<html><b>" + inspectedUnit.name + " ("
+            + inspectedUnit.side.displayName + ")</b><br>Health: "
+            + inspectedUnit.health + "/" + inspectedUnit.maxHealth + " HP<br>"
+            + "Attack: " + attack + "</html>");
+    }
+
+    private String attackDescription(Unit unit) {
+        if ("Corbet".equals(unit.name) || "Milo".equals(unit.name)) {
+            return "Arrow, up to 3 clear tiles away, 2 damage.";
+        }
+        if ("Aaron".equals(unit.name) || "Colin".equals(unit.name)) {
+            return "Jump over a unit and attack one nearby enemy for 3 damage.";
+        }
+        if ("Gavin".equals(unit.name) || "Hakon".equals(unit.name)) {
+            return "Move and attack diagonally; attacks deal 3 damage.";
+        }
+        if ("Veda".equals(unit.name)) {
+            return "Call a teammate to an open tile next to Veda; charge to summon Makani.";
+        }
+        if ("Yousif".equals(unit.name)) {
+            return "Ram up to 2 tiles for 5 damage; heal a teammate for 3 HP at a cost of 2 HP.";
+        }
+        if ("Makani".equals(unit.name)) {
+            return "Challenge Yousif to move 2 tiles toward Makani or take 5 damage.";
+        }
+        return "Adjacent attack for 1 damage.";
     }
 
     private void updateTurnLabel() {
@@ -742,6 +1106,8 @@ public class VedaVsYousif extends JFrame {
         boolean selectedYousif = selectedUnit != null
             && selectedUnit.side == Side.YOUSIF && selectedUnit.leader;
         boolean selectedMakani = selectedUnit == makani && makani != null;
+        boolean selectedPlayer = selectedUnit != null && !selectedUnit.leader
+            && selectedUnit != makani;
 
         chargeButton.setText("Charge Makani (" + Math.min(vedaChargeTurns, 2) + "/2)");
         chargeButton.setVisible(playerCanAct && selectedVeda && humanSide == Side.VEDA
@@ -756,6 +1122,24 @@ public class VedaVsYousif extends JFrame {
         challengeButton.setVisible(playerCanAct && selectedMakani && humanSide == Side.VEDA
             && !makaniChallengeUsed);
         challengeButton.setEnabled(true);
+
+        unitAbilityButton.setVisible(playerCanAct && selectedUnit != null
+            && selectedUnit.side == humanSide
+            && (selectedPlayer || selectedVeda || selectedYousif));
+        if (selectedPlayer) {
+            String name = selectedUnit.name;
+            if ("Corbet".equals(name) || "Milo".equals(name)) {
+                unitAbilityButton.setText("Shoot arrow (2 damage)");
+            } else if ("Aaron".equals(name) || "Colin".equals(name)) {
+                unitAbilityButton.setText("Jump and attack (3 damage)");
+            } else if ("Gavin".equals(name) || "Hakon".equals(name)) {
+                unitAbilityButton.setText("Diagonal strike (3 damage)");
+            }
+        } else if (selectedVeda) {
+            unitAbilityButton.setText("Call a teammate");
+        } else if (selectedYousif) {
+            unitAbilityButton.setText("Heal a teammate (+3/-2 HP)");
+        }
     }
 
     private class BoardPanel extends JPanel {
@@ -804,9 +1188,11 @@ public class VedaVsYousif extends JFrame {
                         int unitY = y + 5;
                         g.setColor(unit == makani ? new Color(133, 77, 176) : unit.side.color);
                         g.fillRect(unitX, unitY, size, size);
-                        g.setStroke(new BasicStroke(unit.leader || unit == selectedUnit ? 4 : 2));
+                        g.setStroke(new BasicStroke(
+                            unit.leader || unit == selectedUnit || unit == inspectedUnit ? 4 : 2));
                         g.setColor(unit == selectedUnit || unit.leader
-                            ? new Color(255, 205, 55) : Color.WHITE);
+                            ? new Color(255, 205, 55)
+                            : unit == inspectedUnit ? new Color(100, 255, 220) : Color.WHITE);
                         g.drawRect(unitX, unitY, size, size);
 
                         g.setFont(new Font("SansSerif", Font.BOLD, 11));
