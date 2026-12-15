@@ -53,6 +53,7 @@ public class VedaVsYousif extends JFrame {
     private int makaniTurnsRemaining;
     private Unit makani;
     private boolean makaniChallengeUsed;
+    private boolean computerVedaCallUsed;
     private boolean ramMode;
     private String pendingAction;
     private int jumpTargetRow;
@@ -261,6 +262,7 @@ public class VedaVsYousif extends JFrame {
         makaniTurnsRemaining = 0;
         makani = null;
         makaniChallengeUsed = false;
+        computerVedaCallUsed = false;
         gameOver = false;
         units.clear();
 
@@ -414,8 +416,8 @@ public class VedaVsYousif extends JFrame {
             pendingAction = "jump-land";
             updateStatus("Choose an empty tile 2 squares away to jump to.");
         } else if ("Gavin".equals(name) || "Hakon".equals(name)) {
-            pendingAction = "diagonal";
-            updateStatus("Choose an enemy one diagonal tile away to deal 3 damage.");
+            pendingAction = "diagonal-move";
+            updateStatus("Choose where to move (up to 2 clear tiles), or stay put.");
         } else if ("Makani".equals(name)) {
             pendingAction = "makani-strike";
             updateStatus("Choose any enemy on the board for Makani's 1-damage strike.");
@@ -437,6 +439,14 @@ public class VedaVsYousif extends JFrame {
 
     private void cancelPendingAction() {
         if (pendingAction == null && !ramMode) {
+            return;
+        }
+        if ("jump-target".equals(pendingAction) && selectedUnit != null) {
+            selectedUnit.row = jumpTargetRow;
+            selectedUnit.col = jumpTargetCol;
+            inspectedUnit = selectedUnit;
+            finishAction(selectedUnit.name + " jumped to a new tile.");
+            board.repaint();
             return;
         }
         pendingAction = null;
@@ -466,7 +476,7 @@ public class VedaVsYousif extends JFrame {
                 jumpTargetRow = row;
                 jumpTargetCol = col;
                 pendingAction = "jump-target";
-                updateStatus("Choose one enemy next to the landing tile to attack for 3 damage.");
+                updateStatus("Choose an adjacent enemy to attack, or cancel to jump without attacking.");
             } else {
                 updateStatus("Choose an empty tile exactly 2 squares away.");
             }
@@ -479,15 +489,27 @@ public class VedaVsYousif extends JFrame {
                 selectedUnit.col = jumpTargetCol;
                 performDamage(selectedUnit, target, 3, "jumped and attacked");
             } else {
-                updateStatus("Choose one enemy next to the landing tile.");
+                updateStatus("Choose an adjacent enemy, or cancel to jump without attacking.");
             }
-        } else if ("diagonal".equals(pendingAction)) {
-            if (target != null && target.side != humanSide
-                && Math.abs(row - selectedUnit.row) == 1
-                && Math.abs(col - selectedUnit.col) == 1) {
-                performDamage(selectedUnit, target, 3, "struck diagonally at");
+        } else if ("diagonal-move".equals(pendingAction)) {
+            boolean staying = row == selectedUnit.row && col == selectedUnit.col;
+            if (staying || target == null && canMoveTo(selectedUnit, row, col)) {
+                jumpTargetRow = row;
+                jumpTargetCol = col;
+                pendingAction = "diagonal-target";
+                updateStatus("Choose an enemy diagonally next to that tile.");
             } else {
-                updateStatus("Choose an enemy one diagonal tile away.");
+                updateStatus("Choose a legal tile within 2 clear tiles, or stay put.");
+            }
+        } else if ("diagonal-target".equals(pendingAction)) {
+            if (target != null && target.side != humanSide
+                && Math.abs(row - jumpTargetRow) == 1
+                && Math.abs(col - jumpTargetCol) == 1) {
+                selectedUnit.row = jumpTargetRow;
+                selectedUnit.col = jumpTargetCol;
+                performDamage(selectedUnit, target, 3, "moved and struck diagonally at");
+            } else {
+                updateStatus("Choose an enemy diagonally next to your chosen tile.");
             }
         } else if ("makani-strike".equals(pendingAction)) {
             if (selectedUnit == makani && target != null && target.side != humanSide) {
@@ -901,20 +923,34 @@ public class VedaVsYousif extends JFrame {
     }
 
     private boolean tryComputerCall() {
+        if (computerVedaCallUsed) {
+            return false;
+        }
         Unit veda = unitByName(Side.VEDA, "Veda");
         int[] destination = findAdjacentEmpty(veda);
         if (destination == null) {
             return false;
         }
+        Unit furthestTeammate = null;
+        int furthestDistance = 2;
         for (Unit teammate : units) {
             if (teammate.side == Side.VEDA && !teammate.leader && teammate != makani) {
-                teammate.row = destination[0];
-                teammate.col = destination[1];
-                finishComputerAction("Veda called " + teammate.name + " to his side.");
-                return true;
+                int distance = Math.abs(teammate.row - veda.row)
+                    + Math.abs(teammate.col - veda.col);
+                if (distance > furthestDistance) {
+                    furthestDistance = distance;
+                    furthestTeammate = teammate;
+                }
             }
         }
-        return false;
+        if (furthestTeammate == null) {
+            return false;
+        }
+        furthestTeammate.row = destination[0];
+        furthestTeammate.col = destination[1];
+        computerVedaCallUsed = true;
+        finishComputerAction("Veda called " + furthestTeammate.name + " to his side.");
+        return true;
     }
 
     private boolean tryComputerShield() {
@@ -1214,9 +1250,9 @@ public class VedaVsYousif extends JFrame {
             if ("Corbet".equals(name) || "Milo".equals(name)) {
                 unitAbilityButton.setText("Shoot arrow (2 damage)");
             } else if ("Aaron".equals(name) || "Colin".equals(name)) {
-                unitAbilityButton.setText("Jump and attack (3 damage)");
+                unitAbilityButton.setText("Jump 2 tiles");
             } else if ("Gavin".equals(name) || "Hakon".equals(name)) {
-                unitAbilityButton.setText("Diagonal strike (3 damage)");
+                unitAbilityButton.setText("Move then diagonal strike");
             }
         } else if (selectedVeda) {
             unitAbilityButton.setText("Call a teammate");
@@ -1229,7 +1265,35 @@ public class VedaVsYousif extends JFrame {
         } else {
             unitAbilityButton.setEnabled(true);
         }
+        cancelActionButton.setText("jump-target".equals(pendingAction)
+            ? "Jump without attack" : "Cancel action");
         cancelActionButton.setVisible(playerCanAct && (pendingAction != null || ramMode));
+    }
+
+    private Unit movementHighlightUnit() {
+        if (pendingAction != null && selectedUnit != null) {
+            return selectedUnit;
+        }
+        return inspectedUnit != null ? inspectedUnit : selectedUnit;
+    }
+
+    private boolean isMovementHighlight(Unit unit, int row, int col) {
+        if (unit == null || unit.row == row && unit.col == col) {
+            return false;
+        }
+        if ("jump-land".equals(pendingAction) && unit == selectedUnit) {
+            return unitAt(row, col) == null
+                && Math.abs(row - unit.row) + Math.abs(col - unit.col) == 2
+                && (row == unit.row || col == unit.col);
+        }
+        if ("diagonal-move".equals(pendingAction) && unit == selectedUnit) {
+            return unitAt(row, col) == null && canMoveTo(unit, row, col);
+        }
+        if (("jump-target".equals(pendingAction)
+                || "diagonal-target".equals(pendingAction)) && unit == selectedUnit) {
+            return row == jumpTargetRow && col == jumpTargetCol;
+        }
+        return canMoveTo(unit, row, col);
     }
 
     private class BoardPanel extends JPanel {
@@ -1261,6 +1325,7 @@ public class VedaVsYousif extends JFrame {
             int cell = Math.min(getWidth(), getHeight()) / BOARD_SIZE;
             int offsetX = (getWidth() - cell * BOARD_SIZE) / 2;
             int offsetY = (getHeight() - cell * BOARD_SIZE) / 2;
+            Unit highlightedUnit = movementHighlightUnit();
             for (int row = 0; row < BOARD_SIZE; row++) {
                 for (int col = 0; col < BOARD_SIZE; col++) {
                     int x = offsetX + col * cell;
@@ -1270,6 +1335,11 @@ public class VedaVsYousif extends JFrame {
                     g.fillRect(x, y, cell, cell);
                     g.setColor(new Color(170, 182, 166));
                     g.drawRect(x, y, cell, cell);
+
+                    if (isMovementHighlight(highlightedUnit, row, col)) {
+                        g.setColor(new Color(40, 190, 130, 105));
+                        g.fillRect(x + 4, y + 4, cell - 8, cell - 8);
+                    }
 
                     Unit unit = unitAt(row, col);
                     if (unit != null) {

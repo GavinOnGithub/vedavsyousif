@@ -17,9 +17,11 @@ an empty neighboring square to move or an adjacent opponent to attack.
 Corbet and Milo can shoot an enemy up to 3 tiles away in a straight or diagonal
 line for 2 damage. Enemy units block the shot; teammates do not. Aaron and Colin
 can jump to any empty tile 2 spaces away, then attack one enemy next to the
-landing tile for 3 damage. Gavin and Hakon can move up to 2 tiles in a clear
-straight or diagonal line and deal 3 damage with diagonal attacks. These units
-cannot move through occupied squares.
+landing tile for 3 damage, or choose **Jump without attack** to use the jump as
+a move only. Gavin and Hakon can move up to 2 tiles in a clear straight or
+diagonal line. Their **Move then diagonal strike** ability lets you choose a
+destination tile, then a diagonally adjacent enemy to hit for 3 damage. These
+units cannot move through occupied squares.
 
 Select Veda and use **Call a teammate** to move an ally to an empty tile next to
 him. Veda can summon Makani once every five Veda turns; Makani stays for three
@@ -34,4 +36,9 @@ contact. Defeat the opposing leader or all six team players to win. The computer
 controls the other side and uses the special attacks.
 
 If you start an ability but cannot find a valid target, use **Cancel action** to
-return to normal movement and character selection.
+return to normal movement and character selection. Possible movement tiles are
+highlighted for the character you inspect, including enemy units.
+
+The computer uses Veda's call ability only once per game and only on a teammate
+far from Veda, preventing it from repeatedly pulling the same unit out of
+position.
