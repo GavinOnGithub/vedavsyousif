@@ -46,10 +46,13 @@ anywhere on the board for 1 damage.
 Select Yousif and use **Summon Clementine** to choose any empty tile on the
 board. She is stationary, stays for three Yousif turns, and at the end of each
 turn heals the adjacent Yousif teammate with the lowest current HP by 1. Yousif
-can summon her once per game. His ram moves up to two tiles in a straight line
-and deals 5 damage on contact. Defeat the opposing leader or all six team
-players to win. In computer mode, the AI controls the opposing side and uses the
-special attacks.
+can summon her once every five turns. Select Clementine and use **Sacrifice for
+Veda's mark** to remove her and make Veda take double damage for two turns; a
+red target appears on Veda while the mark is active. His ram moves up to two
+tiles in a straight line and deals 5 damage on contact. Defeat the opposing
+leader or all six team players to win. In computer mode, the AI prioritizes
+high-value and finishing attacks, avoids threatened movement tiles, and uses
+the special attacks strategically.
 
 If you start an ability but cannot find a valid target, use **Cancel action** to
 return to normal movement and character selection. Possible movement tiles are
