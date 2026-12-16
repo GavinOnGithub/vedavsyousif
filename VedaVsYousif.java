@@ -25,10 +25,10 @@ import javax.swing.Timer;
 public class VedaVsYousif extends JFrame {
     private static final int BOARD_SIZE = 8;
     private static final String[] VEDA_PLAYER_NAMES = {
-        "Aaron", "Gavin D", "Corbett", "Milo", "An", "Alejandro"
+        "Corbett", "Alejandro", "Gavin D", "An", "Aaron", "Milo"
     };
     private static final String[] YOUSIF_PLAYER_NAMES = {
-        "Toren", "Colin", "Hakan", "Lucas", "Gavin A", "Rowan"
+        "Toren", "Gavin A", "Colin", "Hakan", "Lucas", "Rowan"
     };
 
     private final CardLayout cards = new CardLayout();
@@ -296,7 +296,7 @@ public class VedaVsYousif extends JFrame {
         gameOver = false;
         units.clear();
 
-        int[] columns = {1, 2, 3, 4, 5, 6};
+        int[] columns = {0, 1, 3, 4, 6, BOARD_SIZE - 1};
         for (int i = 0; i < columns.length; i++) {
             String vedaName = VEDA_PLAYER_NAMES[i];
             String yousifName = YOUSIF_PLAYER_NAMES[i];
@@ -435,7 +435,18 @@ public class VedaVsYousif extends JFrame {
     }
 
     private boolean isDiagonalFighter(Unit unit) {
-        return "Gavin D".equals(unit.name) || "Hakan".equals(unit.name);
+        return "Gavin D".equals(unit.name) || "An".equals(unit.name)
+            || "Colin".equals(unit.name) || "Hakan".equals(unit.name);
+    }
+
+    private boolean isRangedFighter(Unit unit) {
+        return "Corbett".equals(unit.name) || "Milo".equals(unit.name)
+            || "Toren".equals(unit.name) || "Rowan".equals(unit.name);
+    }
+
+    private boolean isJumpFighter(Unit unit) {
+        return "Aaron".equals(unit.name) || "Alejandro".equals(unit.name)
+            || "Gavin A".equals(unit.name) || "Lucas".equals(unit.name);
     }
 
     private void beginUnitAbility() {
@@ -450,10 +461,10 @@ public class VedaVsYousif extends JFrame {
         } else if ("Yousif".equals(name)) {
             pendingAction = "clementine-place";
             updateStatus("Choose any empty tile to summon Clementine.");
-        } else if ("Corbett".equals(name) || "Milo".equals(name)) {
+        } else if (isRangedFighter(selectedUnit)) {
             pendingAction = "arrow";
             updateStatus("Choose an enemy up to 3 tiles away, including diagonally.");
-        } else if ("Aaron".equals(name) || "Colin".equals(name)) {
+        } else if (isJumpFighter(selectedUnit)) {
             pendingAction = "jump-land";
             updateStatus("Choose an empty tile 2 squares away to jump to.");
         } else if (isDiagonalFighter(selectedUnit)) {
@@ -894,8 +905,7 @@ public class VedaVsYousif extends JFrame {
         }
 
         for (Unit computerUnit : units) {
-            if (!computerUnit.side.equals(computerSide)
-                || !("Corbett".equals(computerUnit.name) || "Milo".equals(computerUnit.name))) {
+            if (computerUnit.side != computerSide || !isRangedFighter(computerUnit)) {
                 continue;
             }
             for (Unit humanUnit : units) {
@@ -1070,8 +1080,7 @@ public class VedaVsYousif extends JFrame {
 
     private boolean tryComputerJump(Side computerSide) {
         for (Unit jumper : units) {
-            if (jumper.side != computerSide
-                || !("Aaron".equals(jumper.name) || "Colin".equals(jumper.name))) {
+            if (jumper.side != computerSide || !isJumpFighter(jumper)) {
                 continue;
             }
             int[][] directions = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
@@ -1260,10 +1269,10 @@ public class VedaVsYousif extends JFrame {
     }
 
     private String attackDescription(Unit unit) {
-        if ("Corbett".equals(unit.name) || "Milo".equals(unit.name)) {
+        if (isRangedFighter(unit)) {
             return "Shoot up to 3 tiles away in a straight or diagonal line for 2 damage; enemies block the shot.";
         }
-        if ("Aaron".equals(unit.name) || "Colin".equals(unit.name)) {
+        if (isJumpFighter(unit)) {
             return "Jump over a unit and attack one nearby enemy for 3 damage.";
         }
         if (isDiagonalFighter(unit)) {
@@ -1336,10 +1345,9 @@ public class VedaVsYousif extends JFrame {
             && selectedUnit.side == currentSide
             && (selectedPlayer || selectedVeda || selectedYousif));
         if (selectedPlayer) {
-            String name = selectedUnit.name;
-            if ("Corbett".equals(name) || "Milo".equals(name)) {
+            if (isRangedFighter(selectedUnit)) {
                 unitAbilityButton.setText("Shoot arrow (2 damage)");
-            } else if ("Aaron".equals(name) || "Colin".equals(name)) {
+            } else if (isJumpFighter(selectedUnit)) {
                 unitAbilityButton.setText("Jump 2 tiles");
             } else if (isDiagonalFighter(selectedUnit)) {
                 unitAbilityButton.setText("Move then diagonal strike");

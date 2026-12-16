@@ -16,22 +16,26 @@ their own team, and the computer does not take any turns.
 
 Each side has a 25-health leader and six unique players:
 
-- **Veda:** Aaron, Gavin D, Corbett, Milo, An, Alejandro.
-- **Yousif:** Toren, Colin, Hakan, Lucas, Gavin A, Rowan.
+- **Veda:** Corbett, Alejandro, Gavin D, An, Aaron, Milo.
+- **Yousif:** Toren, Gavin A, Colin, Hakan, Lucas, Rowan.
 
+Each pair starts directly opposite each other: Corbett/Toren and Milo/Rowan
+occupy the outer columns; Alejandro/Gavin A and Aaron/Lucas occupy the next
+inner columns; Gavin D/Colin and An/Hakan occupy the two center columns.
 Corbett and Milo have 7 HP; all other team members have 10 HP. Click any
 character to see their current health and specific attack in the sidebar.
 Select one of your units, then click a legal tile to move or an adjacent
 opponent to attack.
 
-Corbet and Milo can shoot an enemy up to 3 tiles away in a straight or diagonal
-line for 2 damage. Enemy units block the shot; teammates do not. Aaron and Colin
-can jump to any empty tile 2 spaces away, then attack one enemy next to the
-landing tile for 3 damage, or choose **Jump without attack** to use the jump as
-a move only. Gavin D and Hakan can move up to 2 tiles in a clear straight or
-diagonal line. Their **Move then diagonal strike** ability lets you choose a
-destination tile, then a diagonally adjacent enemy to hit for 3 damage. These
-units cannot move through occupied squares.
+Corbett, Milo, Toren, and Rowan can shoot an enemy up to 3 tiles away in a
+straight or diagonal line for 2 damage. Enemy units block the shot; teammates
+do not. Alejandro, Aaron, Gavin A, and Lucas can jump to any empty tile 2
+spaces away, then attack one enemy next to the landing tile for 3 damage, or
+choose **Jump without attack** to use the jump as a move only. Gavin D, An,
+Colin, and Hakan can move up to 2 tiles in a clear straight or diagonal line.
+Their **Move then diagonal strike** ability lets you choose a destination tile,
+then a diagonally adjacent enemy to hit for 3 damage. These units cannot move
+through occupied squares.
 
 Select Veda and use **Call a teammate** to move an ally to an empty tile next to
 him. Veda can summon Makani once every five Veda turns; Makani stays for three
