@@ -14,16 +14,21 @@ In two-player mode, pass the keyboard/mouse to the other player after each
 turn. The player who selected a side takes the first turn; both players control
 their own team, and the computer does not take any turns.
 
-Each side has a 25-health leader behind six players: Corbet and Milo have 7 HP;
-Aaron, Gavin, Hakon, and Colin have 10 HP. Click any character to see their
-current health and specific attack in the sidebar. Select one of your units, then click
-an empty neighboring square to move or an adjacent opponent to attack.
+Each side has a 25-health leader and six unique players:
+
+- **Veda:** Aaron, Gavin D, Corbett, Milo, An, Alejandro.
+- **Yousif:** Toren, Colin, Hakan, Lucas, Gavin A, Rowan.
+
+Corbett and Milo have 7 HP; all other team members have 10 HP. Click any
+character to see their current health and specific attack in the sidebar.
+Select one of your units, then click a legal tile to move or an adjacent
+opponent to attack.
 
 Corbet and Milo can shoot an enemy up to 3 tiles away in a straight or diagonal
 line for 2 damage. Enemy units block the shot; teammates do not. Aaron and Colin
 can jump to any empty tile 2 spaces away, then attack one enemy next to the
 landing tile for 3 damage, or choose **Jump without attack** to use the jump as
-a move only. Gavin and Hakon can move up to 2 tiles in a clear straight or
+a move only. Gavin D and Hakan can move up to 2 tiles in a clear straight or
 diagonal line. Their **Move then diagonal strike** ability lets you choose a
 destination tile, then a diagonally adjacent enemy to hit for 3 damage. These
 units cannot move through occupied squares.
