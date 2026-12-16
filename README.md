@@ -34,11 +34,13 @@ Veda turns. Each summon can challenge Yousif once: Yousif moves two tiles
 toward Makani or takes 5 damage if blocked. Makani can also strike any enemy
 anywhere on the board for 1 damage.
 
-Select Yousif and use **Give teammate 3 HP shield** to give an ally a shield
-that absorbs up to 3 damage. This ability is available once every three turns.
-Yousif's ram moves up to two tiles in a straight line and deals 5 damage on
-contact. Defeat the opposing leader or all six team players to win. In
-computer mode, the AI controls the opposing side and uses the special attacks.
+Select Yousif and use **Summon Clementine** to choose any empty tile on the
+board. She is stationary, stays for three Yousif turns, and at the end of each
+turn heals the adjacent Yousif teammate with the lowest current HP by 1. Yousif
+can summon her once per game. His ram moves up to two tiles in a straight line
+and deals 5 damage on contact. Defeat the opposing leader or all six team
+players to win. In computer mode, the AI controls the opposing side and uses the
+special attacks.
 
 If you start an ability but cannot find a valid target, use **Cancel action** to
 return to normal movement and character selection. Possible movement tiles are

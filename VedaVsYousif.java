@@ -53,10 +53,13 @@ public class VedaVsYousif extends JFrame {
     private int turnNumber;
     private int vedaTurnNumber;
     private int vedaSummonReadyTurn;
-    private int yousifShieldReadyTurn;
     private int makaniSummonedTurn;
     private int makaniTurnsRemaining;
     private Unit makani;
+    private Unit clementine;
+    private int clementineSummonedTurn;
+    private int clementineTurnsRemaining;
+    private boolean clementineSummoned;
     private boolean makaniChallengeUsed;
     private boolean computerVedaCallUsed;
     private boolean ramMode;
@@ -90,7 +93,6 @@ public class VedaVsYousif extends JFrame {
         private int row;
         private int col;
         private int health;
-        private int shield;
 
         Unit(String name, Side side, int row, int col, int health, boolean leader) {
             this.name = name;
@@ -279,10 +281,13 @@ public class VedaVsYousif extends JFrame {
         turnNumber = 1;
         vedaTurnNumber = 1;
         vedaSummonReadyTurn = 1;
-        yousifShieldReadyTurn = 1;
         makaniSummonedTurn = 0;
         makaniTurnsRemaining = 0;
         makani = null;
+        clementine = null;
+        clementineSummonedTurn = 0;
+        clementineTurnsRemaining = 0;
+        clementineSummoned = false;
         makaniChallengeUsed = false;
         computerVedaCallUsed = false;
         gameOver = false;
@@ -355,7 +360,8 @@ public class VedaVsYousif extends JFrame {
             selectedUnit = clicked;
             inspectedUnit = clicked;
             updateStatus("Selected " + clicked.name + ". Choose a neighboring square.");
-        } else if (clicked != null && isAttackAdjacent(selectedUnit, clicked)) {
+        } else if (clicked != null && selectedUnit != clementine
+            && isAttackAdjacent(selectedUnit, clicked)) {
             inspectedUnit = clicked;
             int damage = basicAttackDamage(selectedUnit);
             damageUnit(clicked, damage);
@@ -394,7 +400,7 @@ public class VedaVsYousif extends JFrame {
         if (!diagonalMove) {
             return rowChange + colChange == 1;
         }
-        return clearMovementPath(unit, row - unit.row, col - unit.col);
+        return unit != clementine && clearMovementPath(unit, row - unit.row, col - unit.col);
     }
 
     private boolean clearMovementPath(Unit unit, int rowChange, int colChange) {
@@ -433,8 +439,8 @@ public class VedaVsYousif extends JFrame {
             pendingAction = "call";
             updateStatus("Choose a teammate to move next to Veda.");
         } else if ("Yousif".equals(name)) {
-            pendingAction = "shield";
-            updateStatus("Choose a teammate to give a 3 HP shield.");
+            pendingAction = "clementine-place";
+            updateStatus("Choose any empty tile to summon Clementine.");
         } else if ("Corbet".equals(name) || "Milo".equals(name)) {
             pendingAction = "arrow";
             updateStatus("Choose an enemy up to 3 tiles away, including diagonally.");
@@ -557,16 +563,17 @@ public class VedaVsYousif extends JFrame {
             } else {
                 updateStatus("Choose one of Veda's teammates.");
             }
-        } else if ("shield".equals(pendingAction)) {
-            Unit yousif = unitByName(Side.YOUSIF, "Yousif");
-            if (target != null && target.side == Side.YOUSIF && target != yousif
-                && target.shield < 3 && yousif != null) {
-                target.shield = 3;
-                yousifShieldReadyTurn = turnNumber + 3;
-                inspectedUnit = target;
-                finishAction("Yousif gave " + target.name + " a 3 HP shield.");
+        } else if ("clementine-place".equals(pendingAction)) {
+            if (target == null && insideBoard(row, col) && !clementineSummoned) {
+                clementine = new Unit("Clementine", Side.YOUSIF, row, col, 10, false);
+                units.add(clementine);
+                clementineSummoned = true;
+                clementineSummonedTurn = turnNumber;
+                clementineTurnsRemaining = 3;
+                inspectedUnit = clementine;
+                finishAction("Yousif summoned Clementine for 3 turns.");
             } else {
-                updateStatus("Choose a teammate without a shield, other than Yousif.");
+                updateStatus("Choose any empty tile to summon Clementine.");
             }
         }
         board.repaint();
@@ -606,9 +613,7 @@ public class VedaVsYousif extends JFrame {
     }
 
     private void damageUnit(Unit target, int damage) {
-        int absorbed = Math.min(target.shield, damage);
-        target.shield -= absorbed;
-        target.health -= damage - absorbed;
+        target.health -= damage;
     }
 
     private void summonMakani() {
@@ -797,7 +802,35 @@ public class VedaVsYousif extends JFrame {
                 message += " Makani's 3 Veda turns are over.";
             }
         }
+        if (side == Side.YOUSIF && clementine != null
+            && clementineSummonedTurn < turnNumber) {
+            Unit healed = lowestHealthNeighbor(clementine);
+            if (healed != null) {
+                healed.health = Math.min(healed.maxHealth, healed.health + 1);
+                message += " Clementine healed " + healed.name + " for 1 HP.";
+            }
+            clementineTurnsRemaining--;
+            if (clementineTurnsRemaining <= 0) {
+                removeUnit(clementine);
+                message += " Clementine's 3 turns are over.";
+            }
+        }
         return message;
+    }
+
+    private Unit lowestHealthNeighbor(Unit healer) {
+        Unit lowest = null;
+        for (Unit unit : units) {
+            if (unit == healer || unit.side != healer.side || unit.health >= unit.maxHealth
+                || Math.abs(unit.row - healer.row) > 1
+                || Math.abs(unit.col - healer.col) > 1) {
+                continue;
+            }
+            if (lowest == null || unit.health < lowest.health) {
+                lowest = unit;
+            }
+        }
+        return lowest;
     }
 
     private void scheduleComputerTurn() {
@@ -840,7 +873,7 @@ public class VedaVsYousif extends JFrame {
         if (computerSide == Side.VEDA && tryComputerCall()) {
             return;
         }
-        if (computerSide == Side.YOUSIF && tryComputerShield()) {
+        if (computerSide == Side.YOUSIF && tryComputerClementine()) {
             return;
         }
         if (computerSide == Side.YOUSIF && tryComputerRam()) {
@@ -874,7 +907,7 @@ public class VedaVsYousif extends JFrame {
         Unit attacker = null;
         Unit target = null;
         for (Unit computerUnit : units) {
-            if (computerUnit.side != computerSide) {
+            if (computerUnit.side != computerSide || computerUnit == clementine) {
                 continue;
             }
             for (Unit humanUnit : units) {
@@ -907,7 +940,7 @@ public class VedaVsYousif extends JFrame {
         int moveCol = -1;
         int bestDistance = Integer.MAX_VALUE;
         for (Unit computerUnit : units) {
-            if (computerUnit.side != computerSide) {
+            if (computerUnit.side != computerSide || computerUnit == clementine) {
                 continue;
             }
             boolean fastMover = "Gavin".equals(computerUnit.name)
@@ -979,20 +1012,36 @@ public class VedaVsYousif extends JFrame {
         return true;
     }
 
-    private boolean tryComputerShield() {
-        Unit yousif = unitByName(Side.YOUSIF, "Yousif");
-        if (yousif == null || turnNumber < yousifShieldReadyTurn) {
+    private boolean tryComputerClementine() {
+        if (clementineSummoned) {
             return false;
         }
-        for (Unit teammate : units) {
-            if (teammate.side == Side.YOUSIF && teammate != yousif && teammate.shield < 3) {
-                teammate.shield = 3;
-                yousifShieldReadyTurn = turnNumber + 3;
-                finishComputerAction("Yousif gave " + teammate.name + " a 3 HP shield.");
-                return true;
+        int[] bestPlacement = null;
+        int lowestHealth = Integer.MAX_VALUE;
+        for (int row = 0; row < BOARD_SIZE; row++) {
+            for (int col = 0; col < BOARD_SIZE; col++) {
+                if (unitAt(row, col) != null) {
+                    continue;
+                }
+                Unit lowest = lowestHealthNeighbor(
+                    new Unit("Clementine", Side.YOUSIF, row, col, 10, false));
+                if (lowest != null && lowest.health < lowestHealth) {
+                    lowestHealth = lowest.health;
+                    bestPlacement = new int[]{row, col};
+                }
             }
         }
-        return false;
+        if (bestPlacement == null) {
+            return false;
+        }
+        clementine = new Unit("Clementine", Side.YOUSIF,
+            bestPlacement[0], bestPlacement[1], 10, false);
+        units.add(clementine);
+        clementineSummoned = true;
+        clementineSummonedTurn = turnNumber;
+        clementineTurnsRemaining = 3;
+        finishComputerAction("Yousif summoned Clementine near an injured teammate.");
+        return true;
     }
 
     private boolean tryComputerMakaniStrike() {
@@ -1108,6 +1157,9 @@ public class VedaVsYousif extends JFrame {
         if (unit == makani) {
             pendingAction = null;
         }
+        if (unit == clementine) {
+            clementine = null;
+        }
     }
 
     private void finishComputerAction(String message) {
@@ -1150,7 +1202,7 @@ public class VedaVsYousif extends JFrame {
                 yousifLeaderAlive = true;
             } else if (unit.side == Side.VEDA && unit != makani) {
                 vedaTeamAlive = true;
-            } else if (unit.side == Side.YOUSIF) {
+            } else if (unit.side == Side.YOUSIF && unit != clementine) {
                 yousifTeamAlive = true;
             }
         }
@@ -1196,7 +1248,6 @@ public class VedaVsYousif extends JFrame {
         selectedInfoLabel.setText("<html><b>" + inspectedUnit.name + " ("
             + inspectedUnit.side.displayName + ")</b><br>Health: "
             + inspectedUnit.health + "/" + inspectedUnit.maxHealth + " HP<br>"
-            + (inspectedUnit.shield > 0 ? "Shield: " + inspectedUnit.shield + " HP<br>" : "")
             + "Attack: " + attack + "</html>");
     }
 
@@ -1214,7 +1265,10 @@ public class VedaVsYousif extends JFrame {
             return "Call a teammate next to Veda; summon Makani once every 5 Veda turns.";
         }
         if ("Yousif".equals(unit.name)) {
-            return "Ram up to 2 tiles for 5 damage; give a teammate a 3 HP shield once every 3 turns.";
+            return "Ram up to 2 tiles for 5 damage; summon Clementine once per game.";
+        }
+        if ("Clementine".equals(unit.name)) {
+            return "Stays in place for 3 Yousif turns and heals the lowest-health adjacent teammate by 1 HP each turn.";
         }
         if ("Makani".equals(unit.name)) {
             return "Challenge Yousif once, or strike any enemy anywhere for 1 damage.";
@@ -1246,7 +1300,7 @@ public class VedaVsYousif extends JFrame {
             && selectedUnit.side == Side.YOUSIF && selectedUnit.leader;
         boolean selectedMakani = selectedUnit == makani && makani != null;
         boolean selectedPlayer = selectedUnit != null && !selectedUnit.leader
-            && selectedUnit != makani;
+            && selectedUnit != makani && selectedUnit != clementine;
 
         int summonCooldown = Math.max(0, vedaSummonReadyTurn - vedaTurnNumber);
         summonButton.setText(summonCooldown == 0 ? "Summon Makani"
@@ -1285,11 +1339,9 @@ public class VedaVsYousif extends JFrame {
         } else if (selectedVeda) {
             unitAbilityButton.setText("Call a teammate");
         } else if (selectedYousif) {
-            int shieldCooldown = Math.max(0, yousifShieldReadyTurn - turnNumber);
-            unitAbilityButton.setText(shieldCooldown == 0
-                ? "Give teammate 3 HP shield"
-                : "Shield ready in " + shieldCooldown + " turns");
-            unitAbilityButton.setEnabled(shieldCooldown == 0);
+            unitAbilityButton.setText(clementineSummoned
+                ? "Clementine already summoned" : "Summon Clementine (choose a tile)");
+            unitAbilityButton.setEnabled(!clementineSummoned);
         } else {
             unitAbilityButton.setEnabled(true);
         }
@@ -1306,13 +1358,16 @@ public class VedaVsYousif extends JFrame {
     }
 
     private boolean isMovementHighlight(Unit unit, int row, int col) {
-        if (unit == null || unit.row == row && unit.col == col) {
+        if (unit == null || unit == clementine || unit.row == row && unit.col == col) {
             return false;
         }
         if ("jump-land".equals(pendingAction) && unit == selectedUnit) {
             return unitAt(row, col) == null
                 && Math.abs(row - unit.row) + Math.abs(col - unit.col) == 2
                 && (row == unit.row || col == unit.col);
+        }
+        if ("clementine-place".equals(pendingAction)) {
+            return unitAt(row, col) == null;
         }
         if ("diagonal-move".equals(pendingAction) && unit == selectedUnit) {
             return unitAt(row, col) == null && canMoveTo(unit, row, col);
